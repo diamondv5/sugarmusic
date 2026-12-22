@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黑胶播放器</title>
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="theme-color" content="#4a0f18">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23111'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23b9493f'/%3E%3Ccircle cx='16' cy='16' r='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--lacquer:#4a0f18;--deep:#340a10;--line:#7a323b;--text:#f6e2dd;--soft:#d9a9a4;--silver:#c3c8ca;--steel:#8b9396;--lamp:#ffb84a;
+--song:"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;--ui:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--lacquer);color:var(--text);font:15px/1.6 var(--ui);min-height:100vh}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+main{max-width:1280px;margin:auto;padding:32px 32px 64px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:36px;align-items:start}
+
+/* 唱机 */
+.deck{position:relative;aspect-ratio:700/480;border-radius:10px;container-type:inline-size;
+ background:repeating-linear-gradient(0deg,#ffffff0d 0 1px,#0000 1px 3px),linear-gradient(160deg,#d6dadb,var(--silver) 45%,#a9b0b3);
+ box-shadow:inset 0 1px #fff9,inset 0 -3px #0003,0 5px 0 #596063,0 22px 34px #1a0307b0}
+.platter{position:absolute;left:6.43%;top:6.25%;width:60%;aspect-ratio:1;border-radius:50%;border:0;padding:0;
+ background:radial-gradient(#26282a 0 66%,#17191a 67% 95%,#737a7d 96% 98%,#3c4143);box-shadow:0 3px 8px #0008}
+.platter .disc{position:absolute;inset:3.2%}
+.spindle{position:absolute;left:50%;top:50%;width:2.6%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#777);z-index:3}
+.disc{border-radius:50%;box-shadow:0 2px 6px #0009;display:block}
+.turn{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#0d0d0e}
+.turn::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#ffffff12 0 .5px,#0000 .8px 2.6px)}
+.bands{position:absolute;inset:0;border-radius:50%}
+.label{position:absolute;inset:33%;border-radius:50%;background:#b9493f center/auto 134% no-repeat;box-shadow:0 0 0 1px #0008;display:grid;place-items:center;overflow:hidden}
+.label.plain::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 49%,#0003 49% 51%,#0000 51%)}
+.shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 20deg,#0000 0 6%,#ffffff2b 11%,#0000 17% 54%,#ffffff24 61%,#0000 68%);
+ -webkit-mask:radial-gradient(#0000 0 17.5%,#000 18%);mask:radial-gradient(closest-side,#0000 0 34%,#000 35%)}
+.arm{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#arm{transform-box:view-box;transform-origin:560px 95px}
+#arm .grab{pointer-events:auto;cursor:grab;touch-action:none}#arm.held .grab{cursor:grabbing}
+#shadow{transition:transform .35s;opacity:.35}
+.lifted #shadow{transform:translate(9px,13px)}
+.power{position:absolute;left:3%;bottom:4%;width:10.5%;aspect-ratio:1.25;border-radius:5px;border:1px solid #6b7275;color:#25292b;
+ background:linear-gradient(#e6e9ea,#aeb5b8);box-shadow:0 2px 0 #6b7275;font-size:max(12px,2cqw);line-height:1.2;padding:0}
+.power:active{translate:0 2px;box-shadow:none}.power:disabled{color:#697073;cursor:default}
+.lamp{position:absolute;left:15.2%;bottom:5%;width:1.4%;aspect-ratio:1;border-radius:50%;background:#6f5a3c}
+.playing .lamp{background:var(--lamp);box-shadow:0 0 10px 3px #ffb84a99}
+.vol{position:absolute;right:1.6%;bottom:5%;width:8%;height:44%;color:#25292b;font-size:max(12px,1.9cqw);text-align:center;display:flex;flex-direction:column;align-items:center}
+.vol input{writing-mode:vertical-lr;direction:rtl;flex:1;min-height:0;width:24px;accent-color:#25292b;margin:0}
+
+/* 屏幕与曲目 */
+.screen{aspect-ratio:16/9;background:#000;width:100%;display:grid;place-items:center;border:0}
+.screen iframe{width:100%;height:100%;display:block;border:0}
+.screen p{color:#c9b6b3;padding:0 48px;margin:0;text-align:center}
+.now{padding:16px 0 0}
+h1{font:700 27px/1.3 var(--song);margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.by{color:var(--soft);margin:2px 0 0}
+.row{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.btn{background:none;border:1px solid var(--line);border-radius:4px;padding:6px 14px;min-height:38px}
+.btn:hover{background:#ffffff14}.btn:disabled{opacity:.45;cursor:default}.btn.main{background:var(--text);border-color:var(--text);color:var(--deep);font-weight:600}
+.check{display:flex;gap:8px;align-items:center;margin-left:auto;color:var(--soft)}.check input{accent-color:var(--lamp);width:17px;height:17px}
+.msg{margin:12px 0 0;padding:10px 14px;background:var(--deep);border-left:3px solid var(--lamp)}.msg a{color:var(--lamp)}
+.tracks{list-style:none;margin:14px 0 0;padding:0;max-height:196px;overflow:auto;border-top:1px solid var(--line)}
+.tracks button{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #7a323b80;padding:7px 4px}
+.tracks button:hover{background:#ffffff0f}.tracks i{font-style:normal;color:var(--soft);min-width:1.6em;text-align:right}
+.tracks [aria-current=true]{color:var(--lamp)}.tracks [aria-current=true] i{color:inherit}
+
+footer{margin-top:56px!important;padding-top:18px;border-top:1px solid var(--line)}footer .hint{margin:0}
+/* 唱片架 */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:34px 26px;margin-top:52px}
+.rec{min-width:0}
+.pull{display:block;position:relative;width:88%;aspect-ratio:1;border:0;background:none;padding:0}
+.pull .disc{position:absolute;inset:3%;translate:13% 0;transition:translate .3s}
+.pull:hover .disc,.pull:focus-visible .disc{translate:27% 0}
+.out .pull .disc{visibility:hidden}
+.sleeve{position:absolute;inset:0;background:#8e3038 center/auto 134% no-repeat;box-shadow:2px 3px 9px #1a030799;display:flex;align-items:flex-end;padding:12px;text-align:left;font:700 21px/1.25 var(--song);overflow:hidden}
+.name{font:700 17px/1.4 var(--song);margin:10px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;gap:8px;color:var(--soft);font-size:14px}.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.meta button{border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:0 4px;flex:none}
+.add{display:grid;place-content:center;width:88%;aspect-ratio:1;border:2px dashed #a3575d;background:none;font-size:16px}.add:hover{background:#ffffff0d}
+.fly{position:fixed;z-index:50;margin:0;pointer-events:none}
+
+dialog{background:var(--deep);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:26px 28px;width:min(520px,calc(100vw - 32px))}
+dialog::backdrop{background:#1a0307b8}h2{font:700 23px/1.3 var(--song);margin:0 0 14px}
+label.f{display:block;margin-top:14px}.f input{display:block;width:100%;margin-top:4px;background:#24060b;border:1px solid var(--line);border-radius:4px;padding:9px 11px}
+.hint{color:var(--soft);font-size:14px;margin:6px 0 0}.whole{display:flex;gap:8px;margin-top:12px}
+@media(max-width:1120px){.stage{grid-template-columns:minmax(0,1fr)}.panel{max-width:640px;width:100%;margin:auto}}
+@media(max-width:520px){main{padding:16px 16px 48px}.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}.screen{min-height:210px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<div class="stage">
+ <section class="deck lifted" id="deck" aria-label="唱机">
+  <button class="platter" id="platter" aria-label="唱盘：暂停或继续"><span class="spindle"></span></button>
+  <svg class="arm" viewBox="0 0 700 480" aria-hidden="true">
+   <circle cx="560" cy="95" r="47" fill="#a5acaf" stroke="#7d8588"/><circle cx="560" cy="95" r="35" fill="#d9dddf" stroke="#8b9396"/>
+   <path d="M480 392l22 6-4 16-22-6z" fill="#3a3f42"/>
+   <g id="arm">
+    <path id="shadow" d="M560 95V390l-7 42" fill="none" stroke="#000" stroke-width="9"/>
+    <path d="M560 40V392" stroke="#5e666a" stroke-width="10"/><path d="M558 60V392" stroke="#eef1f2" stroke-width="4"/>
+    <rect x="545" y="26" width="30" height="40" rx="4" fill="#3a3f42"/><path d="M545 36h30M545 44h30" stroke="#777f83"/>
+    <path d="M551 386h18l3 50q-12 8-24 0z" fill="#25292b"/><path d="M572 408l15 5" stroke="#25292b" stroke-width="4" stroke-linecap="round"/><circle cx="560" cy="440" r="2.4" fill="#fff"/>
+    <path class="grab" d="M560 200V446" stroke="#0000" stroke-width="44"/>
+   </g><circle cx="560" cy="95" r="17" fill="#6d7579"/><circle cx="560" cy="95" r="9" fill="#c9ced0"/>
+  </svg>
+  <button class="power" id="power" disabled>播放</button><span class="lamp"></span>
+  <label class="vol"><input id="vol" type="range" min="0" max="100" aria-label="音量">音量</label>
+ </section>
+ <section class="panel">
+  <div class="screen"><div id="yt"><p>放上 YouTube Music 的唱片后，官方播放器会显示在这里。</p></div></div>
+  <div class="now">
+   <h1 id="title">选一张唱片</h1><p class="by" id="by">点一下架上的黑胶，它会自己上唱盘。</p>
+   <div class="row"><button class="btn" id="prev" disabled>上一首</button><button class="btn" id="next" disabled>下一首</button><button class="btn" id="eject" disabled>收回唱片</button>
+    <label class="check"><input type="checkbox" id="hiss">底噪</label></div>
+   <p class="msg" id="msg" role="status" hidden></p><ol class="tracks" id="tracks" hidden></ol>
+  </div>
+ </section>
+</div>
+<section class="shelf" id="shelf" aria-label="唱片架"></section>
+<footer class="row"><button class="btn" id="export">导出备份</button><button class="btn" id="import">导入备份</button><input type="file" id="file" accept=".json,application/json" hidden><span class="hint" id="bk">唱片架只保存在这个浏览器里。换设备时用备份文件搬过去。</span></footer>
+</main>
+<dialog id="dlg"><form id="form" novalidate>
+ <h2 id="dh">添加唱片</h2>
+ <label class="f">YouTube Music 链接<input id="link" autocomplete="off" placeholder="https://music.youtube.com/playlist?list=…"></label>
+ <p class="hint" id="lh"></p>
+ <label class="whole" id="wholeRow" hidden><input type="checkbox" id="whole" checked>收录整个列表（不勾选则只收录这一首）</label>
+ <label class="f">唱片名<input id="fname"></label><label class="f">艺人<input id="fby"></label>
+ <label class="f">封面图片链接（可不填）<input id="fcover"></label>
+ <div class="row" style="margin-top:22px"><button class="btn main" id="save">保存</button><button type="button" class="btn" id="cancel">取消</button><button type="button" class="btn" id="del" style="margin-left:auto">删除唱片</button></div>
+</form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pref={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const DEMO={id:'demo',demo:true,title:'试音碟',artist:'内置，不需要网络'};
+let records=[],cur=null,source=null,playing=false,busy=false,queued=null,listKey='';
+
+/* ---------- 链接映射 ---------- */
+function parseLink(s){
+  let u;s=s.trim();try{u=new URL(/^https?:/i.test(s)?s:'https://'+s)}catch{return{error:'这不是一个完整的链接。'}}
+  const h=u.hostname.replace(/^(www|m|music)\./,'');
+  if(h!=='youtube.com'&&h!=='youtu.be')return{error:'请粘贴 YouTube Music 或 YouTube 的链接。'};
+  let v=u.searchParams.get('v')||'',l=u.searchParams.get('list')||'';
+  const p=u.pathname.split('/').filter(Boolean);
+  if(h==='youtu.be')v=p[0]||'';
+  if(['shorts','embed','live'].includes(p[0])&&p[1]!=='videoseries')v=p[1]||'';
+  if(p[0]==='browse'){ if(p[1]?.startsWith('VL'))l=p[1].slice(2); else return{error:'这是专辑或艺人的页面地址。请在专辑页点“分享”，复制带 playlist?list= 的链接。'}}
+  if(l==='LM'||l==='LL'||l==='WL')return{error:'“喜欢的音乐”和“稍后观看”是私有列表，外部播放器读不到。请把歌加到一个“不公开列出”的播放列表。'};
+  if(l.startsWith('RD'))l=''; // 自动电台，每次内容不同
+  if(!/^[\w-]{11}$/.test(v))v='';if(!/^[\w-]{12,80}$/.test(l))l='';
+  return v||l?{v,l}:{error:'链接里没有找到歌曲或播放列表。请用“分享”里的“复制链接”。'};
+}
+const clean=s=>(s||'').replace(/^Album - /,'').replace(/ - Topic$/,'');
+async function lookup(q){ // YouTube 的公开 oEmbed 接口允许网页直接读取，不需要登录
+  const page=q.list?`https://www.youtube.com/playlist?list=${q.list}`:`https://www.youtube.com/watch?v=${q.v}`;
+  const r=await fetch('https://www.youtube.com/oembed?'+new URLSearchParams({format:'json',url:page}));
+  if(!r.ok)throw Error([401,403,404].includes(r.status)?'private':'upstream');
+  const d=await r.json();return{title:clean(d.title),artist:clean(d.author_name),cover:d.thumbnail_url||''}}
+/* 唱片架存在浏览器里；备份文件与本地版的 records.json 通用 */
+const KEY='vinyl-records';
+function tidy(list){if(!Array.isArray(list))throw Error('bad');const t=x=>typeof x==='string'?x.slice(0,500):'',ids=new Set();
+  return list.filter(r=>r&&typeof r==='object').map(r=>{let id=t(r.id);if(!id||id==='demo'||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);ids.add(id);
+    const tr={};for(const [k,v] of Object.entries(r.tracks||{}))if(/^[\w-]{11}$/.test(k)&&typeof v==='string')tr[k]=v.slice(0,300);
+    return{id,title:t(r.title)||'未命名',artist:t(r.artist),cover:t(r.cover),v:/^[\w-]{11}$/.test(r.v)?r.v:'',l:/^[\w-]{12,80}$/.test(r.l)?r.l:'',tracks:tr}}).filter(r=>r.v||r.l)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(records))}catch{say('浏览器没有允许保存，关闭页面后唱片架会清空。请用“导出备份”留一份。')}}
+
+/* ---------- 画面 ---------- */
+function say(text,link){const m=$('msg');m.hidden=!text;m.textContent=text||'';if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.textContent='在 YouTube Music 打开';m.append(' ',a)}}
+const coverOf=r=>{const c=r.cover||(r.v?`https://i.ytimg.com/vi/${r.v}/hqdefault.jpg`:'');return /^https:\/\//.test(c)?c:''};
+function paint(el,r){const c=coverOf(r);if(c){el.style.backgroundImage=`url(${JSON.stringify(c)})`;if(!/ytimg\.com/.test(c))el.style.backgroundSize='cover'}return!!c}
+function makeDisc(r){
+  const d=document.createElement('span');d.className='disc';d.innerHTML='<span class="turn"><span class="bands"></span><span class="label"></span></span><span class="shine"></span>';
+  const l=d.querySelector('.label');if(!paint(l,r))l.classList.add('plain');return d;
+}
+function drawShelf(){
+  const s=$('shelf');s.replaceChildren();
+  for(const r of [...records,DEMO]){
+    const e=document.createElement('article');e.className='rec';e.dataset.id=r.id;if(cur?.id===r.id)e.classList.add('out');
+    const b=document.createElement('button');b.className='pull';b.setAttribute('aria-label','播放 '+r.title);b.onclick=()=>choose(r);
+    const sl=document.createElement('span');sl.className='sleeve';if(paint(sl,r)){const im=new Image();im.onerror=()=>sl.textContent=r.title;im.src=coverOf(r)}else sl.textContent=r.title;b.append(makeDisc(r),sl);
+    const n=document.createElement('p');n.className='name';n.textContent=r.title;n.style.marginBottom=0;
+    const m=document.createElement('div');m.className='meta';const a=document.createElement('span');a.textContent=r.artist||'';m.append(a);
+    if(!r.demo){const x=document.createElement('button');x.textContent='编辑';x.setAttribute('aria-label','编辑 '+r.title);x.onclick=()=>openForm(r);m.append(x)}
+    e.append(b,n,m);s.append(e);
+  }
+  const a=document.createElement('button');a.className='add';a.textContent='添加唱片';a.onclick=()=>openForm();s.append(a);
+}
+const slot=id=>[...document.querySelectorAll('.rec')].find(e=>e.dataset.id===id);
+
+/* 转盘：带惯性地加速、减速 */
+let spin=null,rate=0,goal=0,raf=0;
+function mountDisc(d){const t=d.querySelector('.turn');spin=t.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:1800,iterations:Infinity});spin.playbackRate=rate||.0001;if(!rate)spin.pause()}
+function setSpin(on){goal=on&&!calm?1:0;cancelAnimationFrame(raf);const step=()=>{rate+=(goal-rate)*.07;if(Math.abs(goal-rate)<.01)rate=goal;if(spin){if(rate){spin.playbackRate=rate;if(spin.playState!=='running')spin.play()}else spin.pause()}if(rate!==goal)raf=requestAnimationFrame(step)};step()}
+
+/* 唱臂：角度由针尖到盘心的距离算出 */
+const PX=560,PY=95,CX=255,CY=240,LEN=345,D=Math.hypot(PX-CX,PY-CY),BASE=Math.atan2(CY-PY,CX-PX);
+const OUT=188,INN=82,phi=r=>Math.acos((D*D+LEN*LEN-r*r)/(2*D*LEN)),rad=p=>OUT-(OUT-INN)*p,REST=phi(292);
+let armPhi=REST,drag=false;
+function setArm(p,ms=0){armPhi=p;const a=$('arm');a.style.transition=ms&&!calm?`transform ${ms}ms cubic-bezier(.45,.05,.4,1)`:'none';a.style.transform=`rotate(${(BASE-p)*180/Math.PI-90}deg)`}
+const lift=on=>$('deck').classList.toggle('lifted',on);
+function setPlaying(on){playing=on;$('deck').classList.toggle('playing',on);$('power').textContent=on?'暂停':'播放';setSpin(on);lift(!on);hiss()}
+
+/* ---------- 声音：落针声、底噪、试音碟 ---------- */
+let ac,hissNode;
+function ctx(){ac??=new AudioContext();if(ac.state==='suspended')ac.resume();return ac}
+function crackle(sec,density){const c=ctx(),b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate),d=b.getChannelData(0);let y=0;
+  for(let i=0;i<d.length;i++){y+=((Math.random()*2-1)-y)*.12;d[i]=y*.035;if(Math.random()<density/c.sampleRate){const a=.15+Math.random()*.4;for(let k=0;k<40&&i+k<d.length;k++)d[i+k]+=a*(Math.random()*2-1)*Math.exp(-k/9)}}return b}
+function noise(buf,loop,gain){const c=ctx(),s=c.createBufferSource(),g=c.createGain();s.buffer=buf;s.loop=loop;g.gain.value=gain*$('vol').value/100;s.connect(g).connect(c.destination);s.start();return s}
+function needle(){const b=crackle(1.6,26),d=b.getChannelData(0),r=b.sampleRate;for(let i=0;i<r*.12;i++)d[i]+=.7*Math.sin(i/r*2*Math.PI*62)*Math.exp(-i/r*38);noise(b,false,.55)}
+function hiss(){const want=playing&&$('hiss').checked;if(want&&!hissNode)hissNode=noise(crackle(6,7),true,.4);if(!want&&hissNode){hissNode.stop();hissNode=null}}
+
+const demo={buf:null,node:null,at:0,t0:0,on:false,
+  prepare(){return this.job??=this.render()},
+  async render(){const bar=3.2,T=bar*16+3,o=new OfflineAudioContext(2,Math.ceil(24000*T),24000),lp=o.createBiquadFilter();lp.frequency.value=2100;lp.connect(o.destination);
+    const note=(m,t,len,g,pan=0)=>{const f=440*2**((m-69)/12);for(const [k,a] of [[1,1],[2,.28],[3,.08]]){const s=o.createOscillator(),v=o.createGain(),p=o.createStereoPanner();s.frequency.value=f*k;p.pan.value=pan;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g*a,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+len/k);s.connect(v).connect(p).connect(lp);s.start(t);s.stop(t+len)}};
+    const ch=[[50,53,57,60,64],[43,53,59,62,64],[48,52,55,59,62],[45,52,55,60,64]],mel=[76,74,72,69,67,69,72,74];
+    for(let b=0;b<16;b++){const c=ch[b%4],t=b*bar;note(c[0]-12,t,2.6,.2);note(c[0]-5,t+bar*.625,1.2,.11);c.slice(1).forEach((m,i)=>{note(m,t+i*.025,2.8,.07,(i-1.5)*.3);note(m,t+bar*.56+i*.015,1.3,.04,(1.5-i)*.3)});
+      if(b>1)for(let i=0;i<4;i++)if((b*5+i*3)%7<4)note(mel[(b*3+i*2)%8],t+bar*(i/4+(i%2?.04:0)),1.5,.075,.2)}
+    this.buf=await o.startRendering()},
+  async start(){await this.prepare();this.at=0;this.resume()},
+  resume(){this.halt();const c=ctx();this.gain=c.createGain();this.volume(+$('vol').value);this.node=c.createBufferSource();this.node.buffer=this.buf;this.node.connect(this.gain).connect(c.destination);const n=this.node;n.onended=()=>{if(this.node===n){this.node=null;this.on=false;finish()}};this.t0=c.currentTime-this.at;n.start(0,this.at);this.on=true;setPlaying(true)},
+  halt(){const n=this.node;this.node=null;if(n)n.stop();this.on=false},
+  pause(){this.at=ac.currentTime-this.t0;this.halt();setPlaying(false)},stop(){this.halt();this.at=0},
+  pos(){return{i:0,n:1,f:(this.on?ac.currentTime-this.t0:this.at)/this.buf.duration}},
+  jump(i,f){this.at=f*this.buf.duration;this.resume()},volume(v){if(this.gain)this.gain.gain.value=(v/100)**1.6*.9}};
+
+/* ---------- YouTube 官方播放器 ---------- */
+let player=null,ready=null,fresh=false,pend=null,bad=0;
+function loadApi(){return new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{s.remove();no(Error('net'))};document.head.append(s)})}
+const yt={
+  prepare(r){ // 第一次放片时才创建播放器
+    if(ready)return ready;fresh=true;
+    ready=loadApi().then(()=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('slow')),20000);
+      player=new YT.Player('yt',{width:'100%',height:'100%',...(r.l?{}:{videoId:r.v}),playerVars:{playsinline:1,rel:0,origin:location.origin,...(r.l?{listType:'playlist',list:r.l}:{})},
+        events:{onReady:()=>{clearTimeout(t);ok()},onStateChange:e=>this.state(e.data),onError:e=>this.error(e.data),onAutoplayBlocked:()=>{if(source===yt)say('浏览器拦下了自动播放。请点一下右侧播放器里的播放键。')}}})}));
+    ready.catch(()=>{ready=null;player=null;const b=document.querySelector('.screen');b.innerHTML='<div id="yt"></div>'});
+    return ready},
+  async start(r){await this.prepare(r);bad=0;player.setVolume(+$('vol').value);
+    if(fresh){fresh=false;player.playVideo()}else if(r.l)player.loadPlaylist({listType:'playlist',list:r.l,index:0});else player.loadVideoById(r.v)},
+  state(s){if(source!==yt){if(s===1)player.pauseVideo();return}
+    if(s===1){bad=0;say('');if(pend!=null&&(pend.i<0||player.getPlaylistIndex()===pend.i)){const f=pend.f;pend=null;player.seekTo(f*player.getDuration(),true)}setPlaying(true);info()}
+    if(s===2)setPlaying(false);
+    if(s===0){const p=this.pos();if(p.i>=p.n-1)finish()}},
+  error(c){if(source!==yt)return;const p=this.pos(),open=cur.l?`https://music.youtube.com/playlist?list=${cur.l}`:`https://music.youtube.com/watch?v=${cur.v}`;
+    if([100,101,150].includes(c)&&p.n>1&&p.i<p.n-1&&++bad<6){say('这一首不允许在外部播放，已跳到下一首。');player.nextVideo();return}
+    setPlaying(false);setArm(REST,900);
+    say({2:'链接里的编号无效，请编辑这张唱片。',5:'播放器出错了，请再点一次播放。',100:'这首歌已下架，或者是私有的。',101:'版权方不允许这首歌在外部播放器播放。',150:'版权方不允许这首歌在外部播放器播放。',153:'YouTube 没有收到来源信息。请从网址打开本页，不要直接双击文件，并关闭会隐藏来源的浏览器插件。'}[c]||`YouTube 返回错误 ${c}。`,open)},
+  pause(){player.pauseVideo()},resume(){player.playVideo()},stop(){pend=null;player?.stopVideo?.()},
+  ids(){return cur?.l&&player?.getPlaylist?.()||[]},
+  pos(){const n=this.ids().length||1,d=player?.getDuration?.()||0;return{i:n>1?Math.max(0,player.getPlaylistIndex()):0,n,f:d?player.getCurrentTime()/d:0}},
+  jump(i,f){const p=this.pos();if(i!==p.i){pend=f>0?{i,f}:null;player.playVideoAt(i)}else{player.seekTo(f*player.getDuration(),true);player.playVideo()}},
+  volume(v){player?.setVolume?.(v)}};
+
+/* 曲目表 */
+async function info(){
+  if(source!==yt||!cur)return;const r=cur,ids=yt.ids(),d=player.getVideoData?.()||{};
+  if(ids.length>1){r.tracks??={};if(d.video_id&&d.title)r.tracks[d.video_id]=d.title}
+  const key=r.id+ids.join();if(key!==listKey){listKey=key;drawTracks(r,ids);
+    if(ids.length>1){let q=ids.slice(0,60).filter(i=>!r.tracks[i]),got=0;await Promise.all([0,1,2,3].map(async()=>{let i;while((i=q.shift())&&cur===r){try{r.tracks[i]=(await lookup({v:i})).title;got++}catch{}}}));if(cur===r)drawTracks(r,ids);if(got)save()}}
+  mark();
+}
+function drawTracks(r,ids){const o=$('tracks');o.replaceChildren();o.hidden=ids.length<2;
+  if(ids.length>1)ids.forEach((id,k)=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('i'),t=document.createElement('span');n.textContent=k+1;t.textContent=r.tracks?.[id]||'第 '+(k+1)+' 首';b.append(n,t);b.onclick=()=>yt.jump(k,0);li.append(b);o.append(li)});
+  const bands=document.querySelector('.platter .bands');if(bands&&ids.length>1&&ids.length<=40)bands.style.background=`radial-gradient(closest-side,${ids.slice(1).map((_,k)=>{const x=rad(1-(k+1)/ids.length)/198*100;return`#0000 ${x-.5}%,#000 ${x-.4}%,#ffffff30 ${x}%,#0000 ${x+.3}%`}).join()})`;
+  mark()}
+function mark(){if(!source)return;const p=source.pos();$('prev').disabled=p.i<1;$('next').disabled=p.i>=p.n-1;[...$('tracks').children].forEach((li,k)=>{const b=li.firstChild,on=k===p.i;if(on&&b.getAttribute('aria-current')!=='true')b.scrollIntoView&&($('tracks').scrollTop=li.offsetTop-$('tracks').offsetTop-60);b.setAttribute('aria-current',on)})}
+
+/* ---------- 换片流程 ---------- */
+async function fly(disc,from,to,back){
+  if(calm)return;disc.classList.add('fly');Object.assign(disc.style,{left:to.left+'px',top:to.top+'px',width:to.width+'px',height:to.height+'px'});document.body.append(disc);
+  const s=from.width/to.width,x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
+  const k=back?[{transform:`translate(${x}px,${y}px) scale(${s})`},{transform:`translate(${to.width*.55}px,${-to.height*.1}px) scale(1.12)`,offset:.72},{transform:'none'}]
+    :[{transform:`translate(${x}px,${y}px) scale(${s})`},{transform:`translate(${x+from.width*.62}px,${y-from.height*.08}px) scale(${s*1.08})`,offset:.28},{transform:'translate(0,-14px) scale(1.06)',offset:.86},{transform:'none'}];
+  await disc.animate(k,{duration:back?750:1150,easing:'cubic-bezier(.45,.05,.3,1)'}).finished;disc.remove();disc.classList.remove('fly');disc.removeAttribute('style')}
+const onDeck=()=>document.querySelector('.platter .disc');
+async function unload(){
+  if(!cur)return;const r=cur;source?.stop();source=null;setPlaying(false);setArm(REST,700);await wait(calm?0:650);
+  const d=onDeck(),e=slot(r.id);if(d){const from=d.getBoundingClientRect();d.remove();spin=null;const h=e?.querySelector('.disc');if(h)await fly(makeDisc(r),from,h.getBoundingClientRect(),true)}
+  cur=null;e?.classList.remove('out');listKey='';$('tracks').hidden=true;for(const b of ['power','prev','next','eject'])$(b).disabled=true}
+async function load(r){
+  const src=r.demo?demo:yt;cur=r;say('');$('title').textContent=r.title;$('by').textContent=r.artist||'';
+  const prep=src.prepare(r);prep.catch(()=>{});
+  const e=slot(r.id),from=e.querySelector('.disc').getBoundingClientRect();e.classList.add('out');
+  const d=makeDisc(r),p=$('platter').getBoundingClientRect(),m=p.width*.032;await fly(d,from,{left:p.left+m,top:p.top+m,width:p.width-2*m,height:p.height-2*m});
+  $('platter').prepend(d);mountDisc(d);setSpin(true);$('eject').disabled=false;
+  setArm(phi(OUT),1100);await wait(calm?100:1150);
+  try{await prep;lift(false);needle();await wait(500);source=src;await src.start(r);$('power').disabled=false;mark()}
+  catch(err){source=null;setPlaying(false);setArm(REST,700);say('连不上 YouTube 播放器。请检查网络或广告拦截插件，然后收回唱片再试一次。')}}
+async function choose(r){
+  ctx();if(busy){queued=r;return}
+  if($('deck').getBoundingClientRect().top<-40)scrollTo({top:0,behavior:'instant'});
+  if(cur?.id===r.id){if(source)toggle();return}
+  busy=true;try{await unload();await load(r)}finally{busy=false}
+  if(queued){const q=queued;queued=null;if(q.id!==cur?.id)choose(q)}}
+async function eject(){if(busy)return;busy=true;try{await unload();$('title').textContent='选一张唱片';$('by').textContent='点一下架上的黑胶，它会自己上唱盘。';say('')}finally{busy=false}}
+let done=false;
+function finish(){done=true;setPlaying(false);setArm(REST,1100)}
+function toggle(){if(!source||busy)return;if(playing)return source.pause();if(done){done=false;setArm(phi(OUT),700);return source.jump(0,0)}source.resume()}
+setInterval(()=>{if(!source||drag||busy||!playing)return;done=false;const p=source.pos();setArm(phi(rad(Math.min(1,(p.i+Math.min(1,p.f))/p.n))),450);if(source===yt)mark()},500);
+
+/* 拖唱臂换位置 */
+const grab=document.querySelector('.grab');
+grab.onpointerdown=e=>{if(!source||busy)return;drag=true;grab.setPointerCapture(e.pointerId);$('arm').classList.add('held');lift(true);e.preventDefault()};
+grab.onpointermove=e=>{if(!drag)return;const b=$('deck').getBoundingClientRect(),x=(e.clientX-b.left)/b.width*700,y=(e.clientY-b.top)/b.height*480;setArm(Math.max(phi(INN),Math.min(REST,BASE-Math.atan2(y-PY,x-PX))))};
+grab.onpointerup=grab.onpointercancel=()=>{if(!drag)return;drag=false;$('arm').classList.remove('held');const r=2*Math.sqrt(D*LEN)*Math.sin(armPhi/2);
+  if(r>206){if(playing)source.pause();done=true;setArm(REST,300);return}
+  done=false;const n=source.pos().n,p=Math.max(0,Math.min(.995,(OUT-r)/(OUT-INN)))*n,i=Math.floor(p);needle();source.jump(i,p-i);lift(!playing)};
+
+$('platter').onclick=$('power').onclick=toggle;$('eject').onclick=eject;
+$('prev').onclick=()=>source.jump(source.pos().i-1,0);$('next').onclick=()=>source.jump(source.pos().i+1,0);
+$('vol').value=pref.get('vol','70');$('vol').oninput=e=>{pref.set('vol',e.target.value);demo.volume(+e.target.value);yt.volume(+e.target.value)};
+$('hiss').checked=pref.get('hiss')==='1';$('hiss').onchange=e=>{pref.set('hiss',e.target.checked?'1':'0');hiss()};
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.closest('button,input,dialog,a')){e.preventDefault();toggle()}});
+
+/* ---------- 添加与编辑 ---------- */
+let editing=null,parsed=null,auto={},look=0,timer;
+const HINT='在 YouTube Music 里打开专辑、歌单或歌曲，点“分享”再点“复制链接”，粘贴到这里。自建歌单需设为“公开”或“不公开列出”。';
+function openForm(r){editing=r||null;auto={};look++;$('dh').textContent=r?'编辑唱片':'添加唱片';$('link').value=r?(r.l?`https://music.youtube.com/playlist?list=${r.l}`:`https://music.youtube.com/watch?v=${r.v}`):'';
+  $('fname').value=r?.title||'';$('fby').value=r?.artist||'';$('fcover').value=r?.cover||'';$('del').hidden=!r;parsed=r?{v:r.v,l:r.l}:null;$('wholeRow').hidden=true;$('lh').textContent=HINT;$('dlg').showModal()}
+const target=()=>parsed&&!parsed.error?(parsed.l&&(!parsed.v||$('whole').checked)?{l:parsed.l}:{v:parsed.v}):null;
+function fill(id,k,v){const el=$(id);if(v&&(!el.value||el.value===auto[k])){el.value=v;auto[k]=v}}
+async function resolve(){
+  const n=++look,s=$('link').value;if(!s.trim()){parsed=null;$('lh').textContent=HINT;return}
+  parsed=parseLink(s);$('wholeRow').hidden=!(parsed.v&&parsed.l);if(parsed.error){$('lh').textContent=parsed.error;return}
+  const t=target();$('lh').textContent='正在读取名称和封面…';
+  try{const d=await lookup(t.l?{list:t.l}:{v:t.v});if(n!==look)return;fill('fname','t',d.title);fill('fby','a',d.artist);fill('fcover','c',d.cover);$('lh').textContent=t.l?'已识别为一张专辑或歌单。':'已识别为一首歌。'}
+  catch(e){if(n===look)$('lh').textContent=e.message==='private'?'YouTube 查不到它。如果是自建歌单，请把隐私设置改为“不公开列出”。':'没读到名称，可以自己填写，不影响播放。'}}
+$('link').oninput=()=>{clearTimeout(timer);timer=setTimeout(resolve,250)};$('whole').onchange=resolve;$('cancel').onclick=()=>$('dlg').close();
+$('form').onsubmit=async e=>{e.preventDefault();if($('link').value.trim())parsed=parseLink($('link').value);const t=target();if(!t){$('lh').textContent=parsed?.error||'请先粘贴链接。';$('link').focus();return}
+  if(!$('fname').value.trim()){$('fname').focus();$('lh').textContent='请填写唱片名。';return}
+  const d={title:$('fname').value.trim(),artist:$('fby').value.trim(),cover:$('fcover').value.trim(),v:t.v||'',l:t.l||''};
+  if(editing)Object.assign(editing,d);else records.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d});look++;$('dlg').close();drawShelf();save()};
+$('del').onclick=async()=>{const r=editing;if(!confirm(`把“${r.title}”从架上删除？YouTube Music 里的内容不受影响。`))return;$('dlg').close();if(cur?.id===r.id)await eject();records=records.filter(x=>x!==r);drawShelf();save()};
+
+setArm(REST);setTimeout(()=>demo.prepare(),300);
+try{records=tidy(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{records=[]}
+drawShelf();
+if(location.protocol==='file:')say('直接双击打开时 YouTube 会拒绝播放。请把这个网页放到网上再打开；试音碟可以照常播放。');
+$('export').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));a.href=u;a.download='records.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);$('bk').textContent=`已导出 ${records.length} 张唱片。`};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const inn=tidy(JSON.parse(await f.text())),have=new Set(records.map(r=>r.l||r.v)),ids=new Set(records.map(r=>r.id)),add=inn.filter(r=>!have.has(r.l||r.v));
+    for(const r of add)if(ids.has(r.id))r.id+=Math.random().toString(36).slice(2,6);
+    records.push(...add);save();drawShelf();$('bk').textContent=add.length?`已导入 ${add.length} 张唱片，重复的已跳过。`:'备份里没有新的唱片。'}
+  catch{$('bk').textContent='这个文件读不出唱片。请选择导出的 records.json。'}};
+</script></body></html>
